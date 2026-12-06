@@ -32,6 +32,7 @@ public class StudentService {
         );
     }
 
+    // why is the method's name ends with "forExam" ??
     public List<Student> searchStudents(Long yearId, Integer level, String studentNum){
         return registryRepo.searchStudentsForExam(yearId, level, studentNum);
     }
@@ -40,9 +41,10 @@ public class StudentService {
         return registryRepo.findCurrentStudentsBySchoolClassId(classId);
     }
 
-    public Student getStudentByStudentNumberAndYearId(String studentNo, Long yearId){
+    //why do we need this? it wasnt used all along
+    /*public Student getStudentByStudentNumberAndYearId(String studentNo, Long yearId){
         return studentRepo.findByStudentNumberAndYearId(studentNo, yearId);
-    }
+    }*/
 
     /// POST METHOD
     @Transactional

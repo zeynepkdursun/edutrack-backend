@@ -23,7 +23,7 @@ public class AcademicYear {
             message = "Year format must be like this: '20XX-20XX' (Example: 2024-2025)")
     @Column(nullable = false, unique = true)
     private String label; // "2024-2025"
-    //@Column(name = "active") if we wanted a different column name
+    @Column(name = "is_active")
     private boolean isActive;
 
     @Override

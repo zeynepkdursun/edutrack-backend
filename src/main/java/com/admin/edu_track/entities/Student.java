@@ -25,9 +25,8 @@ public class Student {
     @Column(nullable = false)
     private String surname;
 
-
     @NotBlank(message = "Student number cannot be blank")
-    @Column(nullable = false)
+    @Column(name = "student_number", nullable = false)
     private String studentNumber;
 
     @Override

@@ -40,6 +40,8 @@ public interface StudentRegistryRepository extends JpaRepository<StudentRegistry
 
     boolean existsByStudentId(Long studentId);
     boolean existsByStudentIdAndAcademicYearId(Long studentId, Long academicYearId);
+    boolean existsByStudentIdAndSchoolClassId(Long studentId, Long schoolClassId);
+    boolean existsByStudentStudentNumberAndAcademicYearId(String studentNumber, Long academicYear);
     boolean existsByStudentIdAndAcademicYearIdAndIdNot(Long studentId, Long academicYearId, Long id);
 
     List<StudentRegistry> findAllByStudentIdOrderByAcademicYearLabelDesc(Long studentId);

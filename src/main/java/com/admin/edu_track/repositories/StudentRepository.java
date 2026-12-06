@@ -25,5 +25,5 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
             "WHERE (:activeOnly = false OR ay.isActive = true)")
     List<StudentResponseDto> findAllStudents(@Param("activeOnly") boolean activeOnly);
     // activeOnly == true --> fetches only the active ones
-    // activeOnly == false --> must fetch all of them
+    // activeOnly == false --> must fetch all of them (OR -> short circuit behaviour)
 }

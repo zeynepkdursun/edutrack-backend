@@ -49,7 +49,7 @@ public class AcademicYearController {
         return ResponseEntity.status(HttpStatus.CREATED).body(yearService.createAcademicYear(year));
     }
 
-
+    //maybe it can be something like this: /activate/{id}
     @PutMapping("/change/{id}")
     public ResponseEntity<AcademicYear> changeActiveAcademicYear(@PathVariable("id") Long yearId){
         return ResponseEntity.ok(yearService.activateAcademicYear(yearId));

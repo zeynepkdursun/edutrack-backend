@@ -21,6 +21,7 @@ public class StudentController {
         this.studentService = studentService;
     }
 
+    //active ones as default
     @GetMapping
     public ResponseEntity<List<StudentResponseDto>> getAllStudents(@RequestParam(value = "activeOnly", required = false, defaultValue = "true") Boolean activeOnly){
         return ResponseEntity.ok(studentService.getAllStudentsDto(activeOnly));
