@@ -3,6 +3,8 @@ package com.admin.edu_track;
 import com.admin.edu_track.entities.*;
 import com.admin.edu_track.repositories.*;
 import com.admin.edu_track.requestDto.ExamRequestDto;
+import com.admin.edu_track.requestDto.StudentRegistryRequestDto;
+import com.admin.edu_track.responseDto.StudentRegistryResponseDto;
 import com.admin.edu_track.services.ExamService;
 import com.admin.edu_track.services.SchoolClassService;
 import com.admin.edu_track.services.StudentRegistryService;
@@ -74,10 +76,19 @@ public class EduTrackApplication {
 	}
 	private void registerStudent(StudentRegistryService registryService, Student s, SchoolClass c, AcademicYear y) {
 		StudentRegistry e = new StudentRegistry();
-		e.setStudent(s);
-		e.setSchoolClass(c);
-		e.setAcademicYear(y);
-		registryService.createRegistry(e);
+		StudentRegistryRequestDto r = new StudentRegistryRequestDto();
+		/*r.setStudentId(s.getId());
+		r.setStudentFullName(s.getName() + s.getSurname());
+		r.setStudentNumber(s.getStudentNumber());
+		r.setSchoolClassId(c.getId());
+		r.setLevel(c.getLevel());
+		r.setBranch(c.getBranch());
+		r.setAcademicYearId(y.getId());
+		r.setAcademicYearLabel(y.getLabel());
+		r.setIsActiveYear(y.isActive());*/
+		r.setStudentId(s.getId());
+		r.setSchoolClassId(c.getId());
+		registryService.createRegistry(r);
 	}
 	private Exam createExam(ExamService examService, String title, Long yearId, int level, LocalDate d){
 		ExamRequestDto e = new ExamRequestDto();
