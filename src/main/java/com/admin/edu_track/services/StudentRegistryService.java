@@ -11,12 +11,14 @@ import com.admin.edu_track.repositories.AcademicYearRepository;
 import com.admin.edu_track.repositories.SchoolClassRepository;
 import com.admin.edu_track.repositories.StudentRegistryRepository;
 import com.admin.edu_track.repositories.StudentRepository;
+import com.admin.edu_track.requestDto.StudentRegistryRequestDto;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 
 @Service
+@Transactional
 public class StudentRegistryService {
     private final StudentRegistryRepository registryRepo;
     private final StudentRepository studentRepo;
@@ -36,23 +38,35 @@ public class StudentRegistryService {
         return registryRepo.findAllByStudentIdOrderByAcademicYearLabelDesc(studentId);
     }
 
-    public StudentRegistry createRegistry(StudentRegistry newRegistry){
+    @Transactional
+    public StudentRegistry createRegistry(StudentRegistryRequestDto dto){
+        // Fetch student and class data
+        Student student = studentRepo.findById(dto.getStudentId())
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
 
-        if(registryRepo.existsByStudentIdAndAcademicYearId(
-                newRegistry.getStudent().getId(),
-                newRegistry.getAcademicYear().getId())) {
-            throw new AlreadyExistsException("Bu öğrenci bu akademik yıl için zaten bir sınıfa kayıtlı!");
+        SchoolClass schoolClass = classRepo.findById(dto.getSchoolClassId())
+                .orElseThrow(() -> new ResourceNotFoundException("Class not found"));
+
+        AcademicYear academicYear = schoolClass.getAcademicYear();
+
+        // RULE1: Does this student already exist in a class for this academic year?
+        if (registryRepo.existsByStudentIdAndAcademicYearId(student.getId(), academicYear.getId())) {
+            throw new AlreadyExistsException(String.format(
+                    "The student (%s %s) is already registered in academic year %s",
+                    student.getName(), student.getSurname(), academicYear.getLabel()
+            ));
         }
-            // 2. Veritabanından tam nesneleri çek ve parametre gelen nesneye set et
-        // Bu sayede yeni bir 'new StudentRegistry()' oluşturmana gerek kalmaz.
-        newRegistry.setStudent(studentRepo.findById(newRegistry.getStudent().getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Öğrenci bulunamadı")));
-
-        newRegistry.setSchoolClass(classRepo.findById(newRegistry.getSchoolClass().getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Sınıf bulunamadı")));
-
-        newRegistry.setAcademicYear(yearRepo.findById(newRegistry.getAcademicYear().getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Akademik yıl bulunamadı")));
+        // RULE2: In this academic year, is the student's student number unique?
+        if (registryRepo.existsByStudentStudentNumberAndAcademicYearId(student.getStudentNumber(), academicYear.getId())) {
+            throw new AlreadyExistsException(String.format(
+                    "Student number %s is already in use in academic year %s",
+                    student.getStudentNumber(), academicYear.getLabel()
+            ));
+        }
+        StudentRegistry newRegistry = new StudentRegistry();
+        newRegistry.setStudent(student);
+        newRegistry.setSchoolClass(schoolClass);
+        newRegistry.setAcademicYear(academicYear);
         return registryRepo.save(newRegistry);
     }
 

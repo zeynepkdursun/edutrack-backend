@@ -3,13 +3,17 @@ package com.admin.edu_track.controllers;
 
 import com.admin.edu_track.entities.StudentRegistry;
 import com.admin.edu_track.services.StudentRegistryService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-@RestController
+
+//refactor(student): update entity logic
+
+        @RestController
 @RequestMapping("/api/registry")
 public class StudentRegistryController {
     private StudentRegistryService registryService;
@@ -26,7 +30,7 @@ public class StudentRegistryController {
         return ResponseEntity.ok(registries);
     }
     @PostMapping
-    public ResponseEntity<StudentRegistry> createRegistry(@RequestBody StudentRegistry registry){
+    public ResponseEntity<StudentRegistry> createRegistry(@Valid @RequestBody StudentRegistry registry){
         return ResponseEntity.status(HttpStatus.CREATED).body(registryService.createRegistry(registry));
     }
 

@@ -6,7 +6,8 @@ import com.admin.edu_track.repositories.AcademicYearRepository;
 import com.admin.edu_track.repositories.SchoolClassRepository;
 
 import com.admin.edu_track.requestDto.StudentEnrollmentRequestDto;
-import jakarta.transaction.Transactional;
+import com.admin.edu_track.requestDto.StudentRegistryRequestDto;
+import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -18,11 +19,9 @@ import java.util.List;
 @RequiredArgsConstructor
 public class StudentEnrollmentService {
     private final SchoolClassRepository classRepo;
-    private final AcademicYearRepository yearRepo;
     private final StudentService studentService;
     private final StudentRegistryService registryService;
     private final ExcelService excelService;
-
 
     @Transactional
     public StudentRegistry enrollNewStudent(StudentEnrollmentRequestDto dto){
@@ -33,12 +32,11 @@ public class StudentEnrollmentService {
         student.setStudentNumber(dto.getStudentNumber());
         Student savedStudent = studentService.saveStudent(student);
 
-        // 2. Registry nesnesini "hafif" şekilde oluştur (Sadece ID'ler ile)
-        StudentRegistry registry = new StudentRegistry();
-        registry.setStudent(savedStudent);
-        registry.setSchoolClass(classRepo.getReferenceById(dto.getClassId()));
-        registry.setAcademicYear(yearRepo.getReferenceById(dto.getAcademicYearId()));
-        return registryService.createRegistry(registry);
+        // 2. Create registryRequestDto (academic year will be fetched with schoolClass
+        StudentRegistryRequestDto registryReqDto = new StudentRegistryRequestDto();
+        registryReqDto.setStudentId(student.getId());
+        registryReqDto.setSchoolClassId(dto.getClassId());
+        return registryService.createRegistry(registryReqDto);
 
     }
 
@@ -47,21 +45,18 @@ public class StudentEnrollmentService {
         try {
             List<Student> studentsFromExcel = excelService.parseStudentExcel(file.getInputStream());
 
-            // Opsiyonel: Veritabanında aynı numaralı öğrenci var mı kontrolü yapılabilir
             for (Student s : studentsFromExcel) {
-                // 2. Her öğrenci için bir kayıt DTO'su oluştur
+                // for each student, create an enrollment object
                 StudentEnrollmentRequestDto enrollmentDto = new StudentEnrollmentRequestDto();
                 enrollmentDto.setStudentName(s.getName());
                 enrollmentDto.setStudentSurname(s.getSurname());
                 enrollmentDto.setStudentNumber(s.getStudentNumber());
-                enrollmentDto.setClassId(classId); // UI'dan gelen sabit ID
-                enrollmentDto.setAcademicYearId(yearId); // UI'dan gelen sabit ID
+                enrollmentDto.setClassId(classId);
 
                 // 3. Mevcut servisi kullanarak kaydı gerçekleştir
                 enrollNewStudent(enrollmentDto);
             }
         } catch (IOException e) {
-            throw new RuntimeException("Excel işlenirken hata oluştu: " + e.getMessage());
-        }
+            throw new RuntimeException("Error occurred while processing Excel file: " + e.getMessage(), e);        }
     }
 }
