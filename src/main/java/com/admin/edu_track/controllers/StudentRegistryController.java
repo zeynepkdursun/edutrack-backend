@@ -2,6 +2,8 @@ package com.admin.edu_track.controllers;
 
 
 import com.admin.edu_track.entities.StudentRegistry;
+import com.admin.edu_track.requestDto.StudentRegistryRequestDto;
+import com.admin.edu_track.responseDto.StudentRegistryResponseDto;
 import com.admin.edu_track.services.StudentRegistryService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -13,36 +15,31 @@ import java.util.List;
 
 //refactor(student): update entity logic
 
-        @RestController
-@RequestMapping("/api/registry")
+@RestController
+@RequestMapping("/api/registries")
 public class StudentRegistryController {
-    private StudentRegistryService registryService;
+    private final StudentRegistryService registryService;
     public StudentRegistryController(StudentRegistryService registryService){
         this.registryService = registryService;
     }
 
-    @GetMapping("/search/student/{studentId}")
-    public ResponseEntity<List<StudentRegistry>> getAllRegistriesByStudentId(@PathVariable("studentId") Long id){
-        List<StudentRegistry> registries = registryService.getRegistriesByStudentId(id);
-        if (registries.isEmpty()){
-            return ResponseEntity.noContent().build();
-        }
-        return ResponseEntity.ok(registries);
+    @GetMapping("/student/{studentId}")
+    public ResponseEntity<List<StudentRegistryResponseDto>> getAllRegistriesByStudentId(@PathVariable Long studentId) {
+        return ResponseEntity.ok(registryService.getRegistriesByStudentId(studentId));
     }
+
     @PostMapping
-    public ResponseEntity<StudentRegistry> createRegistry(@Valid @RequestBody StudentRegistry registry){
+    public ResponseEntity<StudentRegistryResponseDto> createRegistry(@Valid @RequestBody StudentRegistryRequestDto registry){
         return ResponseEntity.status(HttpStatus.CREATED).body(registryService.createRegistry(registry));
     }
 
     @PutMapping("/{registryId}")
-    public ResponseEntity<StudentRegistry> updateRegistry(@PathVariable Long registryId, @RequestBody StudentRegistry registry){
+    public ResponseEntity<StudentRegistryResponseDto> updateRegistry(@PathVariable Long registryId, @Valid @RequestBody StudentRegistryRequestDto registry){
         return ResponseEntity.ok(registryService.updateRegistry(registryId, registry));
     }
     @DeleteMapping("/{registryId}")
-    public ResponseEntity<Void> deleteRegistry(@PathVariable("registryId") Long id){
-        if(registryService.deleteRegistry(id)){
-            return ResponseEntity.ok().build();
-        }
-        return ResponseEntity.notFound().build();
+    public ResponseEntity<Void> deleteRegistry(@PathVariable Long registryId){
+        registryService.deleteRegistry(registryId);
+        return ResponseEntity.noContent().build();
     }
 }

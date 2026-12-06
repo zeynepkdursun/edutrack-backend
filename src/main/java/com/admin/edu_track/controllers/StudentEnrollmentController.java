@@ -2,6 +2,7 @@ package com.admin.edu_track.controllers;
 
 import com.admin.edu_track.entities.StudentRegistry;
 import com.admin.edu_track.requestDto.StudentEnrollmentRequestDto;
+import com.admin.edu_track.responseDto.StudentRegistryResponseDto;
 import com.admin.edu_track.services.StudentEnrollmentService;
 import com.admin.edu_track.services.StudentService;
 import jakarta.validation.Valid;
@@ -19,7 +20,7 @@ public class StudentEnrollmentController {
     private final StudentService studentService;
 
     @PostMapping
-    public ResponseEntity<StudentRegistry> enrollNewStudent(@Valid @RequestBody StudentEnrollmentRequestDto dto) {
+    public ResponseEntity<StudentRegistryResponseDto> enrollNewStudent(@Valid @RequestBody StudentEnrollmentRequestDto dto) {
        return ResponseEntity.status(HttpStatus.CREATED).body(enrollmentService.enrollNewStudent(dto));
     }
 

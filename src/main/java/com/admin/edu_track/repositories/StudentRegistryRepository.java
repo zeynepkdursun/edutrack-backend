@@ -2,6 +2,7 @@ package com.admin.edu_track.repositories;
 import com.admin.edu_track.entities.AcademicYear;
 import com.admin.edu_track.entities.Student;
 import com.admin.edu_track.entities.StudentRegistry;
+import com.admin.edu_track.responseDto.StudentRegistryResponseDto;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -43,13 +44,24 @@ public interface StudentRegistryRepository extends JpaRepository<StudentRegistry
     boolean existsByStudentIdAndSchoolClassId(Long studentId, Long schoolClassId);
     boolean existsByStudentStudentNumberAndAcademicYearId(String studentNumber, Long academicYear);
     boolean existsByStudentIdAndAcademicYearIdAndIdNot(Long studentId, Long academicYearId, Long id);
-
+    boolean existsByStudentStudentNumberAndAcademicYearIdAndIdNot(String studentNumber, Long academicYearId, Long excludedRegistryId);
     List<StudentRegistry> findAllByStudentIdOrderByAcademicYearLabelDesc(Long studentId);
 
     @Query("SELECT r.schoolClass.branch FROM StudentRegistry r " +
             "WHERE r.student.id = :studentId " +
             "AND r.academicYear.id = :yearId ")
     Optional<String> findSchoolClassBranchByStudentIdAndAcademicYearId(@Param("studentId") Long studentId, @Param("yearId") Long yearId);
+
+    @Query("SELECT new com.admin.edu_track.responseDto.StudentRegistryResponseDto(" +
+            "sr.id, s.id, CONCAT(s.name, ' ', s.surname), s.studentNumber, " +
+            "sc.id, sc.level, sc.branch, ay.id, ay.label, ay.isActive) " +
+            "FROM StudentRegistry sr " +
+            "JOIN sr.student s " +
+            "JOIN sr.schoolClass sc " +
+            "JOIN sr.academicYear ay " +
+            "WHERE s.id = :studentId " +
+            "ORDER BY ay.label DESC")
+    List<StudentRegistryResponseDto> findAllDtosByStudentId(@Param("studentId") Long studentId);
 }
 
 /*

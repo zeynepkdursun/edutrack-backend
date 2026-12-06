@@ -7,6 +7,7 @@ import com.admin.edu_track.repositories.SchoolClassRepository;
 
 import com.admin.edu_track.requestDto.StudentEnrollmentRequestDto;
 import com.admin.edu_track.requestDto.StudentRegistryRequestDto;
+import com.admin.edu_track.responseDto.StudentRegistryResponseDto;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,7 +25,7 @@ public class StudentEnrollmentService {
     private final ExcelService excelService;
 
     @Transactional
-    public StudentRegistry enrollNewStudent(StudentEnrollmentRequestDto dto){
+    public StudentRegistryResponseDto enrollNewStudent(StudentEnrollmentRequestDto dto){
         // 1. Create and save student
         Student student = new Student();
         student.setName(dto.getStudentName());

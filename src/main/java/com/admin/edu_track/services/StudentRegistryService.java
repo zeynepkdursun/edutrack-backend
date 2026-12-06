@@ -12,6 +12,7 @@ import com.admin.edu_track.repositories.SchoolClassRepository;
 import com.admin.edu_track.repositories.StudentRegistryRepository;
 import com.admin.edu_track.repositories.StudentRepository;
 import com.admin.edu_track.requestDto.StudentRegistryRequestDto;
+import com.admin.edu_track.responseDto.StudentRegistryResponseDto;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
@@ -34,13 +35,13 @@ public class StudentRegistryService {
         this.yearRepo = yearRepo;
     }
 
-    public List<StudentRegistry> getRegistriesByStudentId(Long studentId){
-        return registryRepo.findAllByStudentIdOrderByAcademicYearLabelDesc(studentId);
-    }
+    public List<StudentRegistryResponseDto> getRegistriesByStudentId(Long studentId){
+        if (!studentRepo.existsById(studentId)) { throw new ResourceNotFoundException("Student not found"); }
+        return registryRepo.findAllDtosByStudentId(studentId);    }
 
     @Transactional
-    public StudentRegistry createRegistry(StudentRegistryRequestDto dto){
-        // Fetch student and class data
+    public StudentRegistryResponseDto createRegistry(StudentRegistryRequestDto dto){
+        // Fetch student and class and academic year data
         Student student = studentRepo.findById(dto.getStudentId())
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
 
@@ -49,55 +50,86 @@ public class StudentRegistryService {
 
         AcademicYear academicYear = schoolClass.getAcademicYear();
 
+        // check for contraints. there is no registry id to be excluded because it is a new registry.
+        validateRegistryConstraints(student, academicYear, null);
+
+        StudentRegistry newRegistry = new StudentRegistry();
+        newRegistry.setStudent(student);
+        newRegistry.setSchoolClass(schoolClass);
+        newRegistry.setAcademicYear(academicYear);
+        registryRepo.save(newRegistry);
+        return StudentRegistryResponseDto.fromEntity(newRegistry);
+    }
+
+    @Transactional
+    public StudentRegistryResponseDto updateRegistry(Long registryId, StudentRegistryRequestDto registryDto){
+        // first control if the registry exists
+        StudentRegistry currentRegistry = registryRepo.findById(registryId)
+                .orElseThrow(() -> new ResourceNotFoundException("Registry not found!"));
+
+        // Fetch student and class data
+        Student student = studentRepo.findById(registryDto.getStudentId())
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
+
+        SchoolClass schoolClass = classRepo.findById(registryDto.getSchoolClassId())
+                .orElseThrow(() -> new ResourceNotFoundException("Class not found"));
+
+        AcademicYear academicYear = schoolClass.getAcademicYear();
+
+
+        // check for contraints. exclude the registry's own id with registryId because we are doing an update
+        validateRegistryConstraints(student, academicYear, registryId);
+
+        // update the existed registry
+        currentRegistry.setStudent(student);
+        currentRegistry.setSchoolClass(schoolClass);
+        currentRegistry.setAcademicYear(academicYear);
+
+        // save the changes
+        registryRepo.save(currentRegistry);
+        return StudentRegistryResponseDto.fromEntity(currentRegistry);
+    }
+
+
+    @Transactional
+    public void deleteRegistry(Long registryId) {
+        StudentRegistry registry = registryRepo.findById(registryId)
+                .orElseThrow(() -> new ResourceNotFoundException("Registry not found with id: " + registryId));
+
+        // (Not: İleride ExamResult entity'sini incelediğimizde, bu kayda bağlı
+        // sınav sonucu varsa silmeyi engelleyen iş kuralını buraya ekleyeceğiz.)
+
+        registryRepo.delete(registry);
+    }
+
+    // validation rule for both create and update methods
+    private void validateRegistryConstraints(Student student, AcademicYear academicYear, Long excludeRegistryId) {
+
         // RULE1: Does this student already exist in a class for this academic year?
-        if (registryRepo.existsByStudentIdAndAcademicYearId(student.getId(), academicYear.getId())) {
+        // if excludeRegistryId is null --> new registry: search all records
+        // if excludeRegistryId is not null --> registry update: search except its own record
+        boolean alreadyRegisteredInYear = (excludeRegistryId == null)
+                ? registryRepo.existsByStudentIdAndAcademicYearId(student.getId(), academicYear.getId())
+                : registryRepo.existsByStudentIdAndAcademicYearIdAndIdNot(student.getId(), academicYear.getId(), excludeRegistryId);
+
+        if (alreadyRegisteredInYear) {
             throw new AlreadyExistsException(String.format(
                     "The student (%s %s) is already registered in academic year %s",
                     student.getName(), student.getSurname(), academicYear.getLabel()
             ));
         }
         // RULE2: In this academic year, is the student's student number unique?
-        if (registryRepo.existsByStudentStudentNumberAndAcademicYearId(student.getStudentNumber(), academicYear.getId())) {
+        // For example student number = 500, is this given to another student?
+        boolean studentNumberInUse = (excludeRegistryId == null)
+                ? registryRepo.existsByStudentStudentNumberAndAcademicYearId(student.getStudentNumber(), academicYear.getId())
+                : registryRepo.existsByStudentStudentNumberAndAcademicYearIdAndIdNot(student.getStudentNumber(), academicYear.getId(), excludeRegistryId);
+
+        if (studentNumberInUse) {
             throw new AlreadyExistsException(String.format(
                     "Student number %s is already in use in academic year %s",
                     student.getStudentNumber(), academicYear.getLabel()
             ));
         }
-        StudentRegistry newRegistry = new StudentRegistry();
-        newRegistry.setStudent(student);
-        newRegistry.setSchoolClass(schoolClass);
-        newRegistry.setAcademicYear(academicYear);
-        return registryRepo.save(newRegistry);
-    }
-
-    @Transactional
-    public StudentRegistry updateRegistry(Long registryId, StudentRegistry newRegistry){
-        if(registryRepo.existsByStudentIdAndAcademicYearIdAndIdNot(
-                newRegistry.getStudent().getId(),
-                newRegistry.getAcademicYear().getId(),
-                registryId)) {
-            throw new AlreadyExistsException("Bu öğrenci bu yıl zaten başka bir sınıfa kayıtlı!");
-        }
-        Student newStudent = studentRepo.findById(newRegistry.getStudent().getId())
-                .orElseThrow(()-> new ResourceNotFoundException("Öğrenci bulunamadı"));
-        SchoolClass newClass = classRepo.findById(newRegistry.getSchoolClass().getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Sınıf bulunamadı"));
-        AcademicYear newYear = yearRepo.findById(newRegistry.getAcademicYear().getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Akademik yıl bulunamadı"));
-        return registryRepo.findById(registryId).map((currentRegistry) -> {
-            currentRegistry.setStudent(newStudent);
-            currentRegistry.setSchoolClass(newClass);
-            currentRegistry.setAcademicYear(newYear);
-            return registryRepo.save(currentRegistry);
-        }).orElseThrow(() -> new ResourceNotFoundException("Kayıt bulunamadı!"));
-    }
-
-    public boolean deleteRegistry(Long registryId){
-        if (registryRepo.existsById(registryId)){
-            registryRepo.deleteById(registryId);
-            return true;
-        }
-        return false;
     }
 
 
