@@ -12,27 +12,24 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/enrollments")
 @RequiredArgsConstructor
 public class StudentEnrollmentController {
     private final StudentEnrollmentService enrollmentService;
-    private final StudentService studentService;
 
     @PostMapping
     public ResponseEntity<StudentRegistryResponseDto> enrollNewStudent(@Valid @RequestBody StudentEnrollmentRequestDto dto) {
        return ResponseEntity.status(HttpStatus.CREATED).body(enrollmentService.enrollNewStudent(dto));
     }
 
-    // Controller'da dosyayı ve sabit bilgileri aynı anda alıyoruz
+    // take the file and constants at the same time
     @PostMapping("/upload-excel")
-    public ResponseEntity<String> uploadExcel(
+    public ResponseEntity<List<StudentRegistryResponseDto>> uploadExcel(
             @RequestParam("file") MultipartFile file,
-            @RequestParam("classId") Long classId,
-            @RequestParam("academicYearId") Long academicYearId) {
-
-        enrollmentService.saveStudentsFromExcel(file, classId, academicYearId);
-        return ResponseEntity.ok("Öğrenciler başarıyla ilgili sınıfa kaydedildi.");
-    }
+            @RequestParam("classId") Long classId) {
+        List<StudentRegistryResponseDto> savedStudents = enrollmentService.saveStudentsFromExcel(file, classId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(savedStudents);    }
 }
-/// AYRICA DTOYA GEREK YOK DTO'YU KALDIR ENROLLMENT SERVİCE'İNDEKİ
