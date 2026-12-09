@@ -3,21 +3,27 @@ package com.admin.edu_track.entities;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
 import java.time.LocalDate;
 import java.util.Date;
 
 @Entity
-@Data
+@Getter
+@Setter
 @Table(name="exam")
 public class Exam {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    private String title; // "Ozdebir Kasim" veya "Genel Deneme"
+    @Column(nullable = false)
+    private String title; // "Ozdebir Kasim" or "Genel Deneme"
+    @Column(nullable = false)
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate date;
-    private int level;  // 5, 6, 7 veya 8 (Hangi seviyeye yapıldığı)
+    @Column(nullable = false)
+    private int level;  // 5, 6, 7 or 8 (class level)
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name="academic_year_id", nullable = false)
