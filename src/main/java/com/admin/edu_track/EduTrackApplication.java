@@ -4,6 +4,7 @@ import com.admin.edu_track.entities.*;
 import com.admin.edu_track.repositories.*;
 import com.admin.edu_track.requestDto.ExamRequestDto;
 import com.admin.edu_track.requestDto.StudentRegistryRequestDto;
+import com.admin.edu_track.responseDto.ExamResponseDto;
 import com.admin.edu_track.responseDto.StudentRegistryResponseDto;
 import com.admin.edu_track.services.ExamService;
 import com.admin.edu_track.services.SchoolClassService;
@@ -53,7 +54,7 @@ public class EduTrackApplication {
 				registerStudent(registryService, mehmet, class7B, year);
 
 				/// Exam
-				Exam deneme1 = createExam(examService, "Ozdebir Ekim", yearId, 8, LocalDate.of(2026, 2, 15));
+				ExamResponseDto deneme1 = createExam(examService, "Ozdebir Ekim", yearId, 8, LocalDate.of(2026, 2, 15));
 
 				//createResult(examResultRepo, ali, deneme1);
 				//createResult(examResultRepo, ayse, deneme1);
@@ -90,7 +91,7 @@ public class EduTrackApplication {
 		r.setSchoolClassId(c.getId());
 		registryService.createRegistry(r);
 	}
-	private Exam createExam(ExamService examService, String title, Long yearId, int level, LocalDate d){
+	private ExamResponseDto createExam(ExamService examService, String title, Long yearId, int level, LocalDate d){
 		ExamRequestDto e = new ExamRequestDto();
 		e.setTitle(title);
 		e.setAcademicYearId(yearId);
