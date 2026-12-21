@@ -1,30 +1,36 @@
 package com.admin.edu_track.services;
 
-
 import com.admin.edu_track.entities.Lesson;
 import com.admin.edu_track.repositories.LessonRepository;
 import jakarta.annotation.PostConstruct;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+//Simple logging facade for java
+@Slf4j
 @Service
 public class LessonService {
-    private LessonRepository lessonRepo;
+    private final LessonRepository lessonRepo;
 
     public LessonService(LessonRepository lessonRepo){
         this.lessonRepo = lessonRepo;
     }
     @PostConstruct
-    public void crateInitialLessons(){
+    public void createInitialLessons(){
         if(lessonRepo.count() == 0){
-            List<String> lessons = List.of("Turkce", "Sosyal", "Din Kulturu", "Ingilizce", "Matematik", "Fen Bilgisi");
-            lessons.forEach(name -> {
-                Lesson l = new Lesson();
-                l.setName(name);
-                lessonRepo.save(l);
-            });
-            System.out.println(">>> Temel dersler sisteme yüklendi.");
+            List<String> lessonNames = List.of("Turkce", "Sosyal", "Din Kulturu", "Ingilizce", "Matematik", "Fen Bilgisi");
+            List<Lesson> lessons = lessonNames.stream()
+                    .map(name -> {
+                        Lesson lesson = new Lesson();
+                        lesson.setName(name);
+                        return lesson;
+                    })
+                    .toList();
+
+            lessonRepo.saveAll(lessons);
+            log.info("Initial lessons loaded into the system.");
         }
     }
 }
