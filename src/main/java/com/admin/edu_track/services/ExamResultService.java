@@ -1,6 +1,5 @@
 package com.admin.edu_track.services;
 
-
 import com.admin.edu_track.constants.ErrorMessages;
 import com.admin.edu_track.entities.*;
 import com.admin.edu_track.exceptions.AlreadyExistsException;
@@ -10,8 +9,7 @@ import com.admin.edu_track.repositories.*;
 import com.admin.edu_track.requestDto.ExamResultRequestDto;
 import com.admin.edu_track.responseDto.ExamResultResponseDto;
 import com.admin.edu_track.responseDto.LessonScoreDto;
-import jakarta.persistence.EntityNotFoundException;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -26,24 +24,18 @@ public class ExamResultService {
     private final StudentRegistryRepository registryRepo;
     private final StudentRepository studentRepo;
     private final ExamRepository examRepo;
-    private final LessonScoreRepository lessonScoreRepo;
     private final LessonRepository lessonRepo;
     private final ExamResultMapper resultMapper;
 
-    /*public List<ExamResultResponseDto> getAllExamResultsDto(Long studentId, Long examId) {
-        // 1. Veritabanından her şeyi tek sorguda çek (N+1 bitti!)
-        List<ExamResult> results = resultRepo.findAllWithDetails(studentId, examId);
 
-        // 2. Stream API ile her bir Entity'yi DTO'ya dönüştür
-        return results.stream()
-                .map(this::convertToResponseDto)
-                .collect(Collectors.toList());
-    }*/
+    @Transactional(readOnly = true)
     public List<ExamResultResponseDto> getAllExamResultsDto(Long studentId, Long examId) {
+        // Fetch every examResult at once
         List<ExamResult> results = resultRepo.findAllWithDetails(studentId, examId);
+        // Convert every entity to DTO with Stream API
         return results.stream()
                 .map(this::convertToResponseDto)
-                .collect(Collectors.toList());
+                .toList();
     }
 
 
@@ -55,7 +47,6 @@ public class ExamResultService {
         ExamResultResponseDto dto = new ExamResultResponseDto();
         dto.setId(examResult.getId());
 
-        // Öğrenci & Sınav Bilgileri
         if (examResult.getStudent() != null) {
             dto.setId(examResult.getStudent().getId());
             dto.setStudentName(examResult.getStudent().getName());
@@ -64,9 +55,16 @@ public class ExamResultService {
 
         if (examResult.getExam() != null) {
             dto.setExamTitle(examResult.getExam().getTitle());
+            dto.setDate(examResult.getExam().getDate());
         }
+        dto.setLgsScore(examResult.getLgsScore());
+        dto.setRankings(examResult.getRankings());
 
-        // Ders Notları / Skor Listesi
+        if (examResult.getScoreMetrics() != null) {
+            dto.setNetCount(examResult.getScoreMetrics().getNetCount());
+            dto.setTotalCorrect(examResult.getScoreMetrics().getCorrectCount());
+            dto.setTotalWrong(examResult.getScoreMetrics().getWrongCount());
+        }
         if (examResult.getLessonScores() != null) {
             List<LessonScoreDto> scoreDtos = examResult.getLessonScores().stream()
                     .map(score -> {
@@ -82,43 +80,48 @@ public class ExamResultService {
             dto.setLessonScores(scoreDtos);
         }
 
-        // Varsa toplam puan / net vb. alanlar:
-        // dto.setTotalScore(examResult.getTotalScore());
-
         return dto;
     }
 
     @Transactional
-    public ExamResult saveExamResult(ExamResultRequestDto examResultRequestDto){
-        // 1. Once nesneler cekiliyor
+    public ExamResultResponseDto saveExamResult(ExamResultRequestDto examResultRequestDto){
+        // 1. fetch student and exam
         Student student = findStudentByIdOrThrow(examResultRequestDto.getStudentId());
         Exam exam = findExamByIdOrThrow(examResultRequestDto.getExamId());
 
         validateExamConsistency(student, exam, examResultRequestDto);
-
-        // Dersleri Map'e Al (Performans ve Güvenlik İçin) (Performans için tek sorgu)
+        // use lessons in a map (For Performance and Security) (Single query for performance)
         // LessonMap: {Turkce, Lesson Object}
         Map<String, Lesson> lessonMap = fetchLessonMap();
 
         // lessonScoreDtoMap: { Turkce, LessonScoreDto(Turkce, scoreMetrics) }
+        /* lessonScoreDtoMap: {
+                    Turkce, { Turkce,
+                                    {   correctCount: 12,
+                                        wrongCount: 3,
+                                        netCount: 11.25
+                                     }
+                             }
+        }*/
         Map<String, LessonScoreDto> lessonScoreDtoMap = toLessonScoreDtoMap(examResultRequestDto.getLessonScores());
 
         // 4. MAPPING
         ExamResult examResult = resultMapper.toEntity(examResultRequestDto, student, exam, lessonMap, lessonScoreDtoMap);
 
-        return resultRepo.save(examResult);
-    }
+        ExamResult saved = resultRepo.save(examResult);
+
+        return convertToResponseDto(saved);    }
 
     @Transactional
-    public ExamResult saveExamResultWithNo(ExamResultRequestDto examResultRequestDto, String studentNo) {
-        // 1. Numaradan öğrenciyi bul
+    public ExamResultResponseDto saveExamResultWithNo(ExamResultRequestDto examResultRequestDto, String studentNo) {
+        // 1. fetch student with studentNo
         Student student = findStudentByStudentNumber(studentNo);
         if (student == null) {
             throw new ResourceNotFoundException(String.format(ErrorMessages.STUDENT_NOT_FOUND_BY_NUMBER, studentNo));
         }
-        // 2. Mevcut DTO'nun içine bulduğumuz ID'yi yerleştir
+        // 2. insert the studentId into the dto
         examResultRequestDto.setStudentId(student.getId());
-        // 3. Zaten yazdığın ve tüm kontrollerin olduğu asıl metodu çağır
+        // 3. use the original save method
         return saveExamResult(examResultRequestDto);
     }
 
@@ -205,6 +208,7 @@ public class ExamResultService {
                     return new ResourceNotFoundException(errorMessage);
                 });
     }
+    //yearId'yi de al (?)
     private Student findStudentByStudentNumber(String studentNum){
         return studentRepo.findByStudentNumber(studentNum);
     }
