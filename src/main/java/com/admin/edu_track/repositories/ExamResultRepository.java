@@ -1,6 +1,5 @@
 package com.admin.edu_track.repositories;
 import com.admin.edu_track.entities.ExamResult;
-import com.admin.edu_track.responseDto.ExamResultResponseDto;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
