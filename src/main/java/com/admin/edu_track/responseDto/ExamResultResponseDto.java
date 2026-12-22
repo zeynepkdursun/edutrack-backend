@@ -1,14 +1,13 @@
 package com.admin.edu_track.responseDto;
 
 import com.admin.edu_track.embeddings.Rankings;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-@Data // Lombok ile getter/setter/constructor otomatik oluşur
+@Getter
+@Setter
 @AllArgsConstructor
 @NoArgsConstructor
 public class ExamResultResponseDto {
@@ -27,29 +26,7 @@ public class ExamResultResponseDto {
     private int totalCorrect;
     private int totalWrong;
     private Rankings rankings;
-    // Bunu constructor içinde değil, sonradan Service'de dolduracağız
+    // we are going to add the lessonScores in the service, not here in the constructor
     private List<LessonScoreDto> lessonScores = new ArrayList<>();
 
-    // Repository'deki "new" sorgusu için özel bir constructor (List hariç)
-    public ExamResultResponseDto(Long id, String studentName, String studentSurname,
-                                 String studentNumber, String branch, int level,
-                                 String examTitle, LocalDate date,
-                                 double lgsScore, double netCount, int totalCorrect,
-                                 int totalWrong, Rankings rankings) {
-        this.id = id;
-        this.studentName = studentName;
-        this.studentSurname = studentSurname;
-        this.studentNumber = studentNumber;
-        this.branch = branch;
-        this.level = level;
-
-        this.examTitle = examTitle;
-        this.date = date;
-
-        this.lgsScore = lgsScore;
-        this.netCount = netCount;
-        this.totalCorrect = totalCorrect;
-        this.totalWrong = totalWrong;
-        this.rankings = rankings;
-    }
 }
