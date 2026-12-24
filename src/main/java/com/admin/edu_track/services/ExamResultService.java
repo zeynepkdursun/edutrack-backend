@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -115,7 +116,7 @@ public class ExamResultService {
     @Transactional
     public ExamResultResponseDto saveExamResultWithNo(ExamResultRequestDto examResultRequestDto, String studentNo) {
         // 1. fetch student with studentNo
-        Student student = findStudentByStudentNumber(studentNo);
+        Student student = findStudentByStudentNumberOrThrow(studentNo);
         if (student == null) {
             throw new ResourceNotFoundException(String.format(ErrorMessages.STUDENT_NOT_FOUND_BY_NUMBER, studentNo));
         }
@@ -124,46 +125,36 @@ public class ExamResultService {
         // 3. use the original save method
         return saveExamResult(examResultRequestDto);
     }
-
+    @Transactional
     public ExamResultResponseDto updateExamResult(Long id, ExamResultRequestDto requestDto){
-        // 1. Mevcut kaydı çek
+        // 1. Fetch the current examResult
         ExamResult existingResult = findExamResultByIdOrThrow(id);
         resultMapper.updateEntityFromDto(requestDto, existingResult);
 
-        // 4. LessonScores (Tüm listeyi yenilemek en temizidir)
         if (requestDto.getLessonScores() != null) {
-            // 1. Adım: Tüm dersleri tek bir sorguyla çek ve Map'e dönüştür
-            Map<String, Lesson> lessonMap = getLessonMap(requestDto.getLessonScores());
+            // Get all the lessons at once and store them into map
+            Map<String, Lesson> lessonMap = fetchLessonMap();
 
-            // 2. Mevcut skorları temizle (Yetim kayıt bırakmamak için)
+            // Clear existing scores and flush to avoid unique constraint violation on (exam_result_id, lesson_id)
             existingResult.getLessonScores().clear();
+            resultRepo.flush();
 
-            // DTO'daki ders puanlarını Entity'ye çevirip ekle
             for (LessonScoreDto scoreDto : requestDto.getLessonScores()) {
-                LessonScore newScore = new LessonScore();
-
-                // 3. Adım: Veritabanına gitmek yerine Map'ten (hafızadan) getir
                 Lesson lesson = lessonMap.get(scoreDto.getLessonName());
-
                 if (lesson == null) {
-                    throw new RuntimeException("Sistemde kayıtlı olmayan ders: " + scoreDto.getLessonName());
+                    throw new ResourceNotFoundException("Lesson not found: " + scoreDto.getLessonName());
                 }
-                // 4. Bağlantıları kur (Çift yönlü ilişki)
-                newScore.setLesson(lesson); // Hangi ders? -> Matematik
-                newScore.setExamResult(existingResult); // Hangi sınav sonucu? -> Ahmet'in Denemesi
 
-                // 5. Diğer verileri set et
+                LessonScore newScore = new LessonScore();
+                newScore.setLesson(lesson);
                 newScore.setScoreMetrics(scoreDto.getScoreMetrics());
-
-                // 5. Ana listeye ekle
-                existingResult.getLessonScores().add(newScore);
+                existingResult.addLessonScore(newScore);
             }
         }
         ExamResult updated = resultRepo.save(existingResult);
 
         return convertToResponseDto(updated);
     }
-
 
     //Şu an yaptığımız şey aslında manuel bir Mapping (Eşleştirme) işlemi.
     // Projen büyüdüğünde her servis için bu kadar uzun kodlar yazmak yerine
@@ -172,33 +163,10 @@ public class ExamResultService {
     // DTO -> Entity dönüşümlerini derleme zamanında otomatik olarak kodlar.
 
 
-    private void validateExamResult(ExamResult result){
-        Long studentId = result.getStudent().getId();
-        Long yearId = result.getExam().getAcademicYear().getId();
-
-        // Kontrol: Bu öğrenci, bu sınavın yapıldığı yılda gerçekten okula kayıtlı mı?
-        //student_id ---> student ---> registry ----> year
-        //exam_id ----> exam ----> year
-        boolean isRegisteredThatYear = registryRepo.existsByStudentIdAndAcademicYearId(studentId, yearId);
-        if (!isRegisteredThatYear){
-            throw new RuntimeException("Sinav sonucu kaydedilen ogrenci girilen akademik yilda kayitli degil");
-        }
-
+    public void deleteExamResult(Long id){
+        ExamResult existingResult = findExamResultByIdOrThrow(id);
+        resultRepo.delete(existingResult);
     }
-
-    public boolean deleteExamResult(Long id){
-        if(resultRepo.existsById(id)){
-            resultRepo.deleteById(id);
-            return true;
-        }
-        else{
-            return false;
-        }
-    }
-
-
-    //UPDATE KISMINI YAP SONRA DA LGSSCORE'LARINI GUNCELLE
-    //OGRENCININ SINIFIYLA DENEMENIN LEVELININ (SINIFINI) AYNI OLMASI CONSTRAINTINI YAZ
 
 
     private Student findStudentByIdOrThrow(Long studentId) {
@@ -209,70 +177,86 @@ public class ExamResultService {
                 });
     }
     //yearId'yi de al (?)
-    private Student findStudentByStudentNumber(String studentNum){
-        return studentRepo.findByStudentNumber(studentNum);
+    private Student findStudentByStudentNumberOrThrow(String studentNum) {
+        Student student = studentRepo.findByStudentNumber(studentNum);
+        if (student == null) {
+            throw new ResourceNotFoundException(
+                    String.format(ErrorMessages.STUDENT_NOT_FOUND_BY_NUMBER, studentNum)
+            );
+        }
+        return student;
     }
 
     private Exam findExamByIdOrThrow(Long examId) {
         return examRepo.findById(examId)
-                .orElseThrow(() -> {
-                    String errorMessage = String.format(ErrorMessages.EXAM_NOT_FOUND, examId);
-                    return new ResourceNotFoundException(errorMessage);
-                });
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        String.format(ErrorMessages.EXAM_NOT_FOUND, examId)
+                ));
     }
 
-    private ExamResult findExamResultByIdOrThrow(Long examResultId){
+    private ExamResult findExamResultByIdOrThrow(Long examResultId) {
         return resultRepo.findById(examResultId)
-                .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.EXAM_RESULT_NOT_FOUND, examResultId)));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        String.format(ErrorMessages.EXAM_RESULT_NOT_FOUND, examResultId)
+                ));
     }
 
     /*
         { "Math" -> Lesson(Math),
         "Physics" -> Lesson(Physics)}
     */
-    // DB'den tum dersleri ceker
+    // fetched all lessons from db
+    // Keys are lowercased for case-insensitive lookups (e.g., "turkce" -> Lesson("Turkce"))
     private Map<String, Lesson> fetchLessonMap() {
         return lessonRepo.findAll().stream()
-                .collect(Collectors.toMap(Lesson::getName, lesson -> lesson));
-    }
-    // DB'den sadece verilen dersleri ceker
-    private Map<String, Lesson> getLessonMap(List<LessonScoreDto> lessonScores) {
-        List<String> lessonNames = lessonScores.stream()
-                .map(LessonScoreDto::getLessonName)
-                .toList();
-        return lessonRepo.findByNameInIgnoreCase(lessonNames).stream()
-                .collect(Collectors.toMap(Lesson::getName, lesson -> lesson));
+                .collect(Collectors.toMap(
+                        lesson -> lesson.getName().toLowerCase(Locale.ROOT),
+                        lesson -> lesson
+                ));
     }
 
     private Map<String, LessonScoreDto> toLessonScoreDtoMap(List<LessonScoreDto> list) {
-        if (list == null) return Map.of();
+        if (list == null) {
+            return Map.of();
+        }
         // lessonScoreDtoMap: { Turkce, LessonScoreDto(Turkce, scoreMetrics) }
         return list.stream()
                 .collect(Collectors.toMap(
-                        LessonScoreDto::getLessonName,
-                        dto -> dto
+                        dto -> dto.getLessonName().toLowerCase(Locale.ROOT),
+                        dto -> dto,
+                        (existing, duplicate) -> {
+                            throw new IllegalArgumentException(
+                                    "Duplicate lesson score in request: " + duplicate.getLessonName()
+                            );
+                        }
                 ));
     }
+
+    //student_id ---> student ---> registry ----> year
+    //exam_id ----> exam ----> year
     private void validateExamConsistency(Student student, Exam exam, ExamResultRequestDto examResultRequestDto){
-        // 2. Önce bu öğrenci bu sınava zaten girmiş mi? (Double Entry Check)
         // Çift kayıt kontrolü
         if (resultRepo.existsByStudentIdAndExamId(student.getId(), exam.getId())) {
             throw new AlreadyExistsException(
                     String.format(ErrorMessages.STUDENT_EXAM_RESULT_ALREADY_EXISTS, student.getId(), exam.getId())
             );
         }
-        /// ///////////////////// , BİR ONCEKİ PROMPTTAKİ İKİ KULLANIM FARKINI OGREN
-        //////////////////////////  BU İKİ KULLANIMI DA REFACTOR ET
-        // Öğrencinin o yıldaki seviyesini (level) buluyoruz
-        int studentLevel = registryRepo.findSchoolClassLevelByStudentIdAndYearId(examResultRequestDto.getStudentId(), exam.getAcademicYear().getId())
-                .orElseThrow(() -> new RuntimeException("Öğrencinin bu yıl için kayıtlı bir sınıfı bulunamadı!"));
 
-        // Kontrol: Bu öğrencinin seviyesi (sinifi: 5, 6, 7 veya 8),
-        // bu sınavın seviyesiyle ayni mi?
-        if (exam.getLevel() != studentLevel){
-            throw new RuntimeException("HATA: Öğrencinin seviyesi (" + studentLevel + ") sınav seviyesiyle (" + exam.getLevel() + ") uyuşmuyor!"); }
-
-
+        // find the level of the student for this academic year
+        int studentLevel = registryRepo.findSchoolClassLevelByStudentIdAndYearId(
+                        student.getId(),
+                        exam.getAcademicYear().getId()
+                )
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "No registered class found for student ID " + student.getId()
+                                + " in academic year " + exam.getAcademicYear().getLabel()
+                ));
+        // Kontrol: is this student's level (5, 6, 7 or 8) the same with the exam's level?
+        if (exam.getLevel() != studentLevel) {
+            throw new IllegalArgumentException(
+                    "Student level (" + studentLevel + ") does not match exam level (" + exam.getLevel() + ")"
+            );
+        }
 
     }
 }
