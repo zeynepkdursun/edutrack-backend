@@ -31,6 +31,7 @@ public class ExamResultRequestDto {
     @PositiveOrZero(message = "LGS score cannot be negative")
     private double lgsScore;
 
+    // tum derslerin ve her birinin score'larinin (D, Y, N) oldugu liste (alti ders ?)
     @Valid
     @NotEmpty(message = "At least one lesson score is required")
     private List<LessonScoreDto> lessonScores;
