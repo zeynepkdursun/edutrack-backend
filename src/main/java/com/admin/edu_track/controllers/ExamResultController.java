@@ -37,7 +37,7 @@ public class ExamResultController {
 
 
     @PostMapping()
-    public ResponseEntity<ExamResult> createExamResult(@RequestBody ExamResultRequestDto dto){
+    public ResponseEntity<ExamResultResponseDto> createExamResult(@RequestBody ExamResultRequestDto dto){
         return ResponseEntity.status(HttpStatus.CREATED).body(resultService.saveExamResult(dto));
     }
 
@@ -70,9 +70,7 @@ public class ExamResultController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteExamResult(@PathVariable Long id){
-        if (resultService.deleteExamResult(id)){
-            return ResponseEntity.ok().build();
-        }
-        return ResponseEntity.notFound().build();
+        resultService.deleteExamResult(id);
+        return ResponseEntity.noContent().build();
     }
 }
